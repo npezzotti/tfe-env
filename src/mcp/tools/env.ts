@@ -12,6 +12,27 @@ import { progressReporter } from "../progress.js";
 import { Extra } from "../progress.js";
 import { stopTfeEnv } from "../../lifecycle/stop.js";
 import { renewTfeEnvCert } from "../../lifecycle/renew.js";
+import { TfeEnvConfig } from "../../config/schema.js";
+
+const REDACTED = '[REDACTED]';
+
+export function redactConfig(config: TfeEnvConfig): TfeEnvConfig {
+  const redact = <T>(v: T) => (v == null ? v : REDACTED);
+  return {
+    ...config,
+    licenseKey: REDACTED,
+    encryptionPassword: REDACTED,
+    iactToken: redact(config.iactToken),
+    acme: config.acme && 'dnsProviderConfig' in config.acme
+      ? {
+        ...config.acme,
+        dnsProviderConfig: Object.fromEntries(
+          Object.keys(config.acme.dnsProviderConfig).map((k) => [k, REDACTED]),
+        ),
+      }
+      : config.acme,
+  };
+}
 
 export function registerEnvTools(server: McpServer, ctx: ServerContext) {
   const { safe, logger } = ctx;
@@ -34,13 +55,18 @@ export function registerEnvTools(server: McpServer, ctx: ServerContext) {
     'tfe_env_config',
     {
       title: 'tfe-env configuration',
-      description: 'Retrieve the tfe-env configuration',
+      description: ctx.allowSecrets
+        ? 'Retrieve the tfe-env configuration'
+        : 'Retrieve the tfe-env configuration. Secret values are redacted.',
       inputSchema: {
         ...configInput,
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    safe(async ({ config }) => text(JSON.stringify(await showConfig(false, config), null, 2)))
+    safe(async ({ config }) => {
+      const resolved = await showConfig(false, config);
+      return text(JSON.stringify(ctx.allowSecrets ? resolved : redactConfig(resolved), null, 2));
+    })
   )
 
   server.registerTool(

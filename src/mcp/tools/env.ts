@@ -64,7 +64,8 @@ export function registerEnvTools(server: McpServer, ctx: ServerContext) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     safe(async ({ config }) => {
-      const resolved = await showConfig(false, config);
+      const path = config ?? ctx.configPath;
+      const resolved = await showConfig(false, path);
       return text(JSON.stringify(ctx.allowSecrets ? resolved : redactConfig(resolved), null, 2));
     })
   )
@@ -79,7 +80,10 @@ export function registerEnvTools(server: McpServer, ctx: ServerContext) {
       },
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    safe(async ({ config }) => text(JSON.stringify(await tfeEnvInfo(config), null, 2)))
+    safe(async ({ config }) => {
+      const path = config ?? ctx.configPath;
+      return text(JSON.stringify(await tfeEnvInfo(path), null, 2));
+    })
   )
 
   if (ctx.allowDestructive) {
@@ -94,7 +98,10 @@ export function registerEnvTools(server: McpServer, ctx: ServerContext) {
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
       },
       safe(async ({ config }, extra) => {
-        await withLock('start', () => startTfeEnv(logger, config, progressReporter(extra)));
+        await withLock('start', () => {
+          const path = config ?? ctx.configPath;
+          return startTfeEnv(logger, path, progressReporter(extra));
+        });
         return ok();
       })
     )

@@ -30,7 +30,7 @@ export const makeSafe = (logger: Logger): Safe =>
 
 export function createServerContext(
   logger: Logger,
-  opts: { allowDestructive: boolean; allowSecrets: boolean },
+  opts: { allowDestructive: boolean; allowSecrets: boolean; configPath?: string },
 ): ServerContext {
   return { logger, safe: makeSafe(logger), ...opts };
 }

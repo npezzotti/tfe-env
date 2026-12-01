@@ -11,6 +11,7 @@ export async function serveMcp(
   version: string,
   allow_destructive: boolean = false,
   allow_secrets: boolean = false,
+  configPath?: string
 ): Promise<void> {
   const server = new McpServer({ name: 'tfe-env', version })
 

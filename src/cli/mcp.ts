@@ -18,6 +18,6 @@ export function registerMcpCommand(program: Command): void {
     .option('--allow-secrets', 'Allow tools to return unredacted secret values.', false)
     .action(async function (this: Command) {
       const opts = this.optsWithGlobals<McpOptions>();
-      await serveMcp(pkg.version, opts.allowDestructive, opts.allowSecrets);
+      await serveMcp(pkg.version, opts.allowDestructive, opts.allowSecrets, opts.config);
     });
 }

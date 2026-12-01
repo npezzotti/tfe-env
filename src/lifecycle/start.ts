@@ -3,7 +3,7 @@ import { loadConfig } from '../config/loader.js';
 import { pullImage, startContainer, imageExists, stopContainer, containerExists, checkDockerRunning } from '../docker/client.js';
 import { assertCertIssuancePossible, certsNeedIssuance, ensureCerts } from '../tls/tls.js';
 import { Logger } from '../util/logger.js';
-import { resolveWorkingDir } from '../util/paths.js';
+import { resolveWorkingDir, workingDirPath } from '../util/paths.js';
 import { waitHealthy } from './health.js';
 import { ProgressCallback } from '../cli/types.js';
 import { writeState, computeConfigHash, readState, updateState } from '../state/store.js';
@@ -25,9 +25,7 @@ export async function startTfeEnv(
 
   if (configChanged) logger.debug('Detected config change');
 
-  const workDir = resolveWorkingDir();
-  // Check before stopping the existing container so an unusable cert provider doesn't leave TFE offline.
-  if (certsNeedIssuance(config, workDir)) assertCertIssuancePossible(config);
+  const workDir = workingDirPath();
 
   if (previous?.containerName) {
     const canReuse =
@@ -39,10 +37,14 @@ export async function startTfeEnv(
       return;
     }
 
+    // Check before stopping the existing container so an unusable cert provider doesn't leave TFE offline.
+    if (certsNeedIssuance(config, workDir)) assertCertIssuancePossible(config);
+
     onProgress?.('Stopping existing container');
     await stopContainer(previous.containerName, logger);
   }
 
+  resolveWorkingDir();
   onProgress?.('Ensuring TLS certificates');
   await ensureCerts(config, workDir, logger);
 

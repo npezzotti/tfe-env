@@ -16,6 +16,8 @@ export interface ServerContext {
   allowDestructive: boolean;
   /** `--allow-secrets`: allow tools to return unredacted secret values. */
   allowSecrets: boolean;
+  /** Path to the config file. */
+  configPath?: string;
 }
 
 export const makeSafe = (logger: Logger): Safe =>

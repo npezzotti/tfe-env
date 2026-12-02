@@ -89,6 +89,16 @@ describe('renewTfeEnvCert', () => {
     await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('a.example.com')), /interactive terminal/);
   });
 
+  it('proceeds to issuance when the hostname differs only in case', async () => {
+    writeEnvState('TFE.Example.com');
+    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('tfe.example.com')), /interactive terminal/);
+  });
+
+  it('proceeds to issuance for a new hostname when the environment is stopped', async () => {
+    writeEnvState('b.example.com', 'stopped');
+    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('a.example.com')), /interactive terminal/);
+  });
+
   it('proceeds to issuance when the environment was destroyed', async () => {
     writeEnvState('b.example.com', 'destroyed');
     await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('a.example.com')), /interactive terminal/);

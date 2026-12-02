@@ -21,9 +21,13 @@ export async function renewTfeEnvCert(logger: Logger, configPath?: string): Prom
 
   const { hostname } = config;
   const state = readState();
-  if (state?.hostname && !isTerminalStatus(state.status) && state.hostname !== hostname) {
+  // A stopped or destroyed environment has no container using the certs, so any hostname is fine.
+  const activeHostname = state && state.status !== 'stopped' && !isTerminalStatus(state.status)
+    ? state.hostname
+    : undefined;
+  if (activeHostname && activeHostname.toLowerCase() !== hostname.toLowerCase()) {
     throw new Error(
-      `Configured hostname ${hostname} does not match the current environment's hostname ${state.hostname}. ` +
+      `Configured hostname ${hostname} does not match the current environment's hostname ${activeHostname}. ` +
       'Renew with the configuration the environment was started with.',
     );
   }
@@ -33,6 +37,7 @@ export async function renewTfeEnvCert(logger: Logger, configPath?: string): Prom
 
   logger.debug(`Renewing cert for ${hostname}`);
   const certMaterial = await createCertProvider(config, logger).issue(hostname);
-  await writeCerts(paths, hostname, certMaterial);
+  // Keep the active environment's spelling so `ensureCerts` doesn't discard the renewed certs on next start.
+  await writeCerts(paths, activeHostname ?? hostname, certMaterial);
   logger.debug(`Renewed certs written to ${certDir}`);
 }

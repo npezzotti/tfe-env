@@ -59,6 +59,11 @@ export function createCertProvider(config: TfeEnvConfig, logger: Logger) {
     new SelfSignedCertProvider();
 }
 
+/** DNS hostnames are case-insensitive. */
+export function sameHostname(a: string | undefined, b: string | undefined): boolean {
+  return a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
+}
+
 /**
  * Whether `ensureCerts` would need to issue a new certificate, i.e. the saved hostname
  * differs from the configured one or any cert file is missing.
@@ -68,7 +73,7 @@ export function certsNeedIssuance(config: TfeEnvConfig, workDir: string): boolea
   const savedHostname = existsSync(paths.hostnameFile)
     ? readFileSync(paths.hostnameFile, 'utf-8').trim()
     : undefined;
-  return savedHostname !== config.hostname || !Object.values(paths).every((f) => existsSync(f));
+  return !sameHostname(savedHostname, config.hostname) || !Object.values(paths).every((f) => existsSync(f));
 }
 
 /**
@@ -103,7 +108,7 @@ export async function ensureCerts(config: TfeEnvConfig, workDir: string, logger:
   const savedHostname = existsSync(paths.hostnameFile)
     ? readFileSync(paths.hostnameFile, 'utf-8').trim()
     : undefined;
-  if (savedHostname !== config.hostname) {
+  if (!sameHostname(savedHostname, config.hostname)) {
     logger.debug(
       savedHostname === undefined ?
         'No saved hostname found, discarding existing certs' :

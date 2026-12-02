@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configSchema, TfeEnvConfig } from '../../src/config/schema.js';
-import { assertCertIssuancePossible, certsNeedIssuance } from '../../src/tls/tls.js';
+import { assertCertIssuancePossible, certsNeedIssuance, ensureCerts } from '../../src/tls/tls.js';
+import type { Logger } from '../../src/util/logger.js';
 
 function makeConfig(overrides: Record<string, unknown> = {}): TfeEnvConfig {
   return configSchema.parse({
@@ -54,6 +55,19 @@ describe('certsNeedIssuance', () => {
   it('is true when the hostname has changed', () => {
     writeCertFiles('old.example.com');
     assert.equal(certsNeedIssuance(makeConfig(), workDir), true);
+  });
+
+  it('is false when the saved hostname differs only in case', () => {
+    writeCertFiles('TFE.Example.com');
+    assert.equal(certsNeedIssuance(makeConfig(), workDir), false);
+  });
+
+  it('ensureCerts reuses certs whose saved hostname differs only in case', async () => {
+    writeCertFiles('TFE.Example.com');
+    const logger = { info() {}, debug() {}, warn() {}, error() {} } as unknown as Logger;
+    await ensureCerts(makeConfig(), workDir, logger);
+    assert.equal(readFileSync(join(workDir, 'certs', 'cert.pem'), 'utf-8'), 'pem');
+    assert.equal(readFileSync(join(workDir, 'certs', 'hostname'), 'utf-8'), 'TFE.Example.com');
   });
 
   it('is true when a cert file is missing', () => {

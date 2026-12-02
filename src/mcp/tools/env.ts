@@ -124,6 +124,9 @@ export function registerEnvTools(server: McpServer, ctx: ServerContext) {
       {
         title: 'Renew TFE certificate',
         description: 'Renew the tfe-env Let\'s Encrypt certificate',
+        inputSchema: {
+          ...configInput
+        },
         annotations: {
           readOnlyHint: false,
           destructiveHint: true,
@@ -131,8 +134,8 @@ export function registerEnvTools(server: McpServer, ctx: ServerContext) {
           openWorldHint: true,
         }
       },
-      safe(async () => {
-        await withLock('renew', () => renewTfeEnvCert(logger, ctx.configPath));
+      safe(async ({ config }) => {
+        await withLock('renew', () => renewTfeEnvCert(logger, config ?? ctx.configPath));
         return ok();
       })
     )

@@ -14,7 +14,7 @@ export function registerRenewCommand(program: Command): void {
       const logger = createLogger(opts.debug);
       const spinner = ora("Renewing Terraform Enterprise certificate").start();
       try {
-        await withLock('renew', () => renewTfeEnvCert(logger));
+        await withLock('renew', () => renewTfeEnvCert(logger, opts.config));
         spinner.succeed("Successfully renewed Terraform Enterprise certificate")
       } catch (err) {
         spinner.fail(`Failed to renew: ${err instanceof Error ? err.message : String(err)}`);

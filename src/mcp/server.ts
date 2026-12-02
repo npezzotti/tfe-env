@@ -17,7 +17,8 @@ export async function serveMcp(
 
   const ctx = createServerContext(createStderrLogger(), {
     allowDestructive: allow_destructive,
-    allowSecrets: allow_secrets
+    allowSecrets: allow_secrets,
+    configPath,
   });
 
   registerEnvTools(server, ctx);

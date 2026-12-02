@@ -10,8 +10,8 @@ import { workingDirPath } from "../util/paths.js";
  * in the tfe-env `certs` directory.
  * @throws If ACME is not enabled in the tfe-env configuration.
  */
-export async function renewTfeEnvCert(logger: Logger): Promise<void> {
-  const config = loadConfig();
+export async function renewTfeEnvCert(logger: Logger, configPath?: string): Promise<void> {
+  const config = loadConfig({ configPath });
   if (!config.acme?.enabled) {
     throw new Error("Certificate renewal requires ACME to be enabled in the tfe-env configuration");
   }

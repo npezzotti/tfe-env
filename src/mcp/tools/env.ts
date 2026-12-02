@@ -132,7 +132,7 @@ export function registerEnvTools(server: McpServer, ctx: ServerContext) {
         }
       },
       safe(async () => {
-        await withLock('renew', () => renewTfeEnvCert(logger));
+        await withLock('renew', () => renewTfeEnvCert(logger, ctx.configPath));
         return ok();
       })
     )

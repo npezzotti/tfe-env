@@ -23,8 +23,9 @@ export class TailBuffer extends Writable {
    *  If truncation cut a line in half, that partial line is discarded as well. */
   textWithNotice(): string {
     if (this.dropped === 0) return this.text();
-    const nl = this.cutAtLineStart ? -1 : this.buf.indexOf(0x0a);
-    const kept = nl === -1 ? this.buf : this.buf.subarray(nl + 1);
+    const kept = this.cutAtLineStart
+      ? this.buf
+      : this.buf.subarray((this.buf.indexOf(0x0a) + 1) || this.buf.length);
     const dropped = this.dropped + (this.buf.length - kept.length);
     return `[truncated: ${dropped} earlier bytes omitted]\n` + kept.toString('utf8');
   }

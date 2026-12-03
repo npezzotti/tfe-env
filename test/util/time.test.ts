@@ -51,4 +51,8 @@ describe('parseDuration', () => {
       message: 'until must be a positive duration (got "-30s").',
     });
   });
+  
+  it('accepts leading dot decimal notation', () => {
+    assert.equal(parseDuration('since', '.5h', now), now - 1_800_000);
+  });
 });

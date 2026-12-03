@@ -36,7 +36,7 @@ describe('TailBuffer.textWithNotice', () => {
     await write(buf, 'abcdefgh'); // no newlines at all
     assert.equal(buf.textWithNotice(), '[truncated: 8 earlier bytes omitted]\n');
   });
-  
+
   it('keeps the buffer when the cut lands on a boundary even without a trailing newline', async () => {
     const buf = new TailBuffer(5);
     await write(buf, 'abc\ndefgh');

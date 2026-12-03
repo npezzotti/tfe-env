@@ -9,6 +9,7 @@ import { TfeEnvConfig } from "../config/schema.js";
 import { Logger } from "../util/logger.js";
 import { workingDirPath } from "../util/paths.js";
 import { randomUUID } from "node:crypto";
+import { createDnsProvider } from "../acme/providers/types.js";
 
 export interface CertProvider {
   issue(hostname: string): Promise<CertMaterial>;
@@ -58,6 +59,34 @@ export function createCertProvider(config: TfeEnvConfig, logger: Logger) {
     new SelfSignedCertProvider();
 }
 
+/** DNS hostnames are case-insensitive. */
+export function sameHostname(a: string | undefined, b: string | undefined): boolean {
+  return a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
+}
+
+/**
+ * Whether `ensureCerts` would need to issue a new certificate, i.e. the saved hostname
+ * differs from the configured one or any cert file is missing.
+ */
+export function certsNeedIssuance(config: TfeEnvConfig, workDir: string): boolean {
+  const paths = resolveCertPaths(join(workDir, 'certs'));
+  const savedHostname = existsSync(paths.hostnameFile)
+    ? readFileSync(paths.hostnameFile, 'utf-8').trim()
+    : undefined;
+  return !sameHostname(savedHostname, config.hostname) || !Object.values(paths).every((f) => existsSync(f));
+}
+
+/**
+ * Fails fast when certificate issuance is known to be impossible in the current process
+ * (e.g. the 'manual' DNS provider without an interactive terminal), so callers can bail
+ * out before tearing down a running environment.
+ */
+export function assertCertIssuancePossible(config: TfeEnvConfig): void {
+  if (config.acme?.enabled && config.acme.challenge === 'dns-01') {
+    createDnsProvider(config.acme);
+  }
+}
+
 /**
  * Ensures that the necessary certificates exist, generating them if needed.
  * @param workDir The data directory for tfe-env
@@ -79,7 +108,7 @@ export async function ensureCerts(config: TfeEnvConfig, workDir: string, logger:
   const savedHostname = existsSync(paths.hostnameFile)
     ? readFileSync(paths.hostnameFile, 'utf-8').trim()
     : undefined;
-  if (savedHostname !== config.hostname) {
+  if (!sameHostname(savedHostname, config.hostname)) {
     logger.debug(
       savedHostname === undefined ?
         'No saved hostname found, discarding existing certs' :

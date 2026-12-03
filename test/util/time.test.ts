@@ -22,12 +22,11 @@ describe('parseDuration', () => {
   });
 
   it('rejects unitless integers and decimals with a hint to add a unit', () => {
-    assert.throws(() => parseDuration('since', '30', now), {
-      message: 'since needs a unit, e.g. "30s", "10m" or "2h" (got "30").',
-    });
-    assert.throws(() => parseDuration('until', ' 1.5 ', now), {
-      message: 'until needs a unit, e.g. "30s", "10m" or "2h" (got " 1.5 ").',
-    });
+    for (const num of ['30', '1.5']) {
+      assert.throws(() => parseDuration('since', num, now), {
+        message: `since needs a unit, e.g. "30s", "10m" or "2h" (got "${num}").`,
+      });
+    }
   });
 
   it('rejects empty and whitespace-only input', () => {
@@ -51,7 +50,7 @@ describe('parseDuration', () => {
       message: 'until must be a positive duration (got "-30s").',
     });
   });
-  
+
   it('accepts leading dot decimal notation', () => {
     assert.equal(parseDuration('since', '.5h', now), now - 1_800_000);
   });

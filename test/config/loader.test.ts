@@ -174,7 +174,6 @@ describe('loadConfig', () => {
     const configPath = writeConfig(dir, {
       ...baseConfig,
       acme: {
-        challenge: 'http-01',
         enabled: true,
         email: 'admin@example.com',
         staging: true,

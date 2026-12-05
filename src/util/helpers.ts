@@ -1,7 +1,3 @@
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { xdgDataHome } from './xdg.js';
-
 /**
  * Checks if the certificate is expiring soon (within the next 3 days)
  * @param expiryDate The expiration date of the certificate

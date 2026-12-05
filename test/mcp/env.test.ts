@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { createServerContext } from '../../src/mcp/context.js';
-import { registerEnvTools } from '../../src/mcp/tools/env.js';
+import { redactConfig, registerEnvTools } from '../../src/mcp/tools/env.js';
 import type { Logger } from '../../src/util/logger.js';
 
 const ENV_KEYS = [
@@ -19,7 +19,7 @@ const ENV_KEYS = [
   'XDG_CONFIG_HOME',
 ] as const;
 
-const silentLogger: Logger = { info() {}, debug() {}, warn() {}, error() {} } as unknown as Logger;
+const silentLogger: Logger = { info() { }, debug() { }, warn() { }, error() { } } as unknown as Logger;
 
 type Handler = (args: Record<string, unknown>, extra?: unknown) => Promise<{ content: { text: string }[] }>;
 
@@ -81,5 +81,52 @@ describe('registerEnvTools config path', () => {
   it('prefers the per-call config over the launch-time path', async () => {
     const handlers = registerHandlers(join(dir, 'startup.json'));
     assert.equal(await configHostname(handlers, { config: join(dir, 'call.json') }), 'call.example.com');
+  });
+});
+
+describe("redactConfig", () => {
+  it('redacts sensitive fields', () => {
+    const config = redactConfig({
+      image: "test-image",
+      hostname: "test-hostname",
+      licenseKey: "test-license-key",
+      encryptionPassword: "test-encryption-password",
+      iactToken: "test-iact-token",
+      capacityConcurrency: 1,
+      capacityMemory: 1,
+      tfeRunPipelineImage: "test-tfe-run-pipeline-image",
+      tls: {
+        certFile: "test-cert",
+        keyFile: "test-key",
+        caBundle: "test-ca"
+      },
+      acme: {
+        challenge: 'dns-01',
+        dnsProvider: 'route53',
+        dnsProviderConfig: {
+          region: 'us-east-1',
+          hostedZoneId: 'test-hosted-zone-id'
+        },
+        enabled: true,
+        email: 'test@example.com',
+        staging: true
+      }
+    });
+
+    assert.equal(config.image, "test-image");
+    assert.equal(config.hostname, "test-hostname");
+    assert.equal(config.licenseKey, '[REDACTED]');
+    assert.equal(config.encryptionPassword, '[REDACTED]');
+    assert.equal(config.iactToken, '[REDACTED]');
+    assert.equal(config.capacityConcurrency, 1);
+    assert.equal(config.capacityMemory, 1);
+    assert.equal(config.tfeRunPipelineImage, 'test-tfe-run-pipeline-image');
+    assert.equal(config.acme?.challenge, 'dns-01');
+    assert.equal(config.acme?.dnsProvider, 'route53');
+    assert.equal(config.acme?.dnsProviderConfig?.region, '[REDACTED]');
+    assert.equal(config.acme?.dnsProviderConfig?.hostedZoneId, '[REDACTED]');
+    assert.equal(config.acme?.enabled, true);
+    assert.equal(config.acme?.email, 'test@example.com');
+    assert.equal(config.acme?.staging, true);
   });
 });

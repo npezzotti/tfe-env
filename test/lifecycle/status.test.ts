@@ -5,28 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { getTfeEnvStatus } from '../../src/lifecycle/status.js';
-import { writeState } from '../../src/state/store.js';
-import type { TfeEnvStatus } from '../../src/state/schema.js';
-import type { Logger } from '../../src/util/logger.js';
 import { containerState, stubContainerInspect, stubDockerPing } from '../helpers/docker.js';
-
-const silentLogger = { info() {}, debug() {}, warn() {}, error() {} } as unknown as Logger;
-
-function stubFetch(impl: () => Promise<Response>) {
-  return mock.method(globalThis, 'fetch', impl as unknown as typeof fetch);
-}
-
-function writeEnvState(status: TfeEnvStatus, containerName: string | null = 'tfe'): void {
-  writeState({
-    schemaVersion: 1,
-    status,
-    containerName,
-    containerId: containerName ? 'id' : null,
-    hostname: 'tfe.example.com',
-    startedAt: null,
-    updatedAt: new Date().toISOString(),
-  });
-}
+import { stubFetch } from '../helpers/fetch.js';
+import { silentLogger } from '../helpers/logger.js';
+import { writeEnvState } from '../helpers/state.js';
 
 describe('getTfeEnvStatus', () => {
   let dir: string;
@@ -76,7 +58,7 @@ describe('getTfeEnvStatus', () => {
   });
 
   it('rejects when the state has no container name', async () => {
-    writeEnvState('running', null);
+    writeEnvState('running', { containerName: null, containerId: null });
     await assert.rejects(getTfeEnvStatus(silentLogger), /environment is not running/);
   });
 

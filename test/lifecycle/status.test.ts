@@ -3,46 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import Docker from 'dockerode';
 
 import { getTfeEnvStatus } from '../../src/lifecycle/status.js';
 import { writeState } from '../../src/state/store.js';
 import type { TfeEnvStatus } from '../../src/state/schema.js';
 import type { Logger } from '../../src/util/logger.js';
+import { containerState, stubContainerInspect, stubDockerPing } from '../helpers/docker.js';
 
 const silentLogger = { info() {}, debug() {}, warn() {}, error() {} } as unknown as Logger;
-
-// client.ts holds a module-private Docker instance, so stub methods on the prototype.
-// ping() is overloaded in dockerode's typings; the cast only satisfies TypeScript.
-type PingCallback = (err: Error | null, data?: unknown) => void;
-
-function stubDockerPing(err: Error | null = null) {
-  mock.method(
-    Docker.prototype,
-    'ping',
-    ((cb: PingCallback) => cb(err)) as unknown as typeof Docker.prototype.ping,
-  );
-}
-
-type InspectResult = { State: { Status: string; Running: boolean; StartedAt: string } };
-
-function stubContainerInspect(inspect: () => Promise<InspectResult>) {
-  return mock.method(
-    Docker.prototype,
-    'getContainer',
-    () => ({ inspect }) as unknown as Docker.Container,
-  );
-}
-
-function containerState(status: string, startedAgoMs = 0): InspectResult {
-  return {
-    State: {
-      Status: status,
-      Running: status === 'running',
-      StartedAt: new Date(Date.now() - startedAgoMs).toISOString(),
-    },
-  };
-}
 
 function stubFetch(impl: () => Promise<Response>) {
   return mock.method(globalThis, 'fetch', impl as unknown as typeof fetch);
@@ -80,9 +48,10 @@ describe('getTfeEnvStatus', () => {
 
   it('rejects when Docker is not running', async () => {
     mock.restoreAll();
-    stubDockerPing(new Error('connect ENOENT'));
+    const ping = stubDockerPing(new Error('connect ENOENT'));
     writeEnvState('running');
     await assert.rejects(getTfeEnvStatus(silentLogger), /Docker does not appear to be running/);
+    assert.equal(ping.mock.callCount(), 1);
   });
 
   it('rejects when no environment state exists', async () => {

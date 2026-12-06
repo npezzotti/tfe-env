@@ -8,16 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createServerContext } from '../../src/mcp/context.js';
 import { redactConfig, registerEnvTools } from '../../src/mcp/tools/env.js';
 import type { Logger } from '../../src/util/logger.js';
-
-const ENV_KEYS = [
-  'TFE_ENV_IMAGE',
-  'TFE_ENV_HOSTNAME',
-  'TFE_ENV_LICENSE',
-  'TFE_ENV_ENCRYPTION_PASSWORD',
-  'TFE_ENV_CAPACITY_CONCURRENCY',
-  'TFE_ENV_CAPACITY_MEMORY',
-  'XDG_CONFIG_HOME',
-] as const;
+import { ENV_OVERRIDE_VARS, isolateEnv } from '../helpers/env.js';
 
 const silentLogger: Logger = { info() { }, debug() { }, warn() { }, error() { } } as unknown as Logger;
 
@@ -49,11 +40,10 @@ async function configHostname(handlers: Map<string, Handler>, args: Record<strin
 
 describe('registerEnvTools config path', () => {
   let dir: string;
-  let savedEnv: Record<string, string | undefined>;
+  let restoreEnv: () => void;
 
   beforeEach(() => {
-    savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    for (const k of ENV_KEYS) delete process.env[k];
+    restoreEnv = isolateEnv([...ENV_OVERRIDE_VARS, 'XDG_CONFIG_HOME']);
     dir = mkdtempSync(join(tmpdir(), 'tfe-env-mcp-test-'));
     process.env.XDG_CONFIG_HOME = dir;
     mkdirSync(join(dir, 'tfe-env'));
@@ -63,10 +53,7 @@ describe('registerEnvTools config path', () => {
   });
 
   afterEach(() => {
-    for (const k of ENV_KEYS) {
-      if (savedEnv[k] === undefined) delete process.env[k];
-      else process.env[k] = savedEnv[k];
-    }
+    restoreEnv();
     rmSync(dir, { recursive: true, force: true });
   });
 

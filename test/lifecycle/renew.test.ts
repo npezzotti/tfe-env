@@ -8,29 +8,17 @@ import { renewTfeEnvCert } from '../../src/lifecycle/renew.js';
 import { writeState } from '../../src/state/store.js';
 import type { TfeEnvStatus } from '../../src/state/schema.js';
 import type { Logger } from '../../src/util/logger.js';
-
-const ENV_KEYS = [
-  'TFE_ENV_IMAGE',
-  'TFE_ENV_HOSTNAME',
-  'TFE_ENV_LICENSE',
-  'TFE_ENV_ENCRYPTION_PASSWORD',
-  'TFE_ENV_CAPACITY_CONCURRENCY',
-  'TFE_ENV_CAPACITY_MEMORY',
-  'XDG_CONFIG_HOME',
-  'XDG_DATA_HOME',
-  'XDG_STATE_HOME',
-] as const;
+import { ENV_OVERRIDE_VARS, XDG_VARS, isolateEnv } from '../helpers/env.js';
 
 const silentLogger = { info() {}, debug() {}, warn() {}, error() {} } as unknown as Logger;
 
 describe('renewTfeEnvCert', () => {
   let dir: string;
-  let savedEnv: Record<string, string | undefined>;
+  let restoreEnv: () => void;
   let savedTty: { stdin: boolean; stdout: boolean };
 
   beforeEach(() => {
-    savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    for (const k of ENV_KEYS) delete process.env[k];
+    restoreEnv = isolateEnv([...ENV_OVERRIDE_VARS, ...XDG_VARS]);
     dir = mkdtempSync(join(tmpdir(), 'tfe-env-renew-test-'));
     process.env.XDG_CONFIG_HOME = join(dir, 'config');
     process.env.XDG_DATA_HOME = join(dir, 'data');
@@ -44,10 +32,7 @@ describe('renewTfeEnvCert', () => {
   afterEach(() => {
     process.stdin.isTTY = savedTty.stdin;
     process.stdout.isTTY = savedTty.stdout;
-    for (const k of ENV_KEYS) {
-      if (savedEnv[k] === undefined) delete process.env[k];
-      else process.env[k] = savedEnv[k];
-    }
+    restoreEnv();
     rmSync(dir, { recursive: true, force: true });
   });
 

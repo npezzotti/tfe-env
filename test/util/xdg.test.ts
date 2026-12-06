@@ -4,21 +4,16 @@ import { xdgConfigHome, xdgDataHome, xdgRuntimeDir, xdgStateHome } from "../../s
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtempSync } from "node:fs";
+import { XDG_VARS, isolateEnv } from "../helpers/env.js";
 
-const ENV_KEYS = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'HOME'] as const;
-
-let savedEnv: Record<string, string | undefined>;
+let restoreEnv: () => void;
 
 beforeEach(() => {
-    savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    for (const k of ENV_KEYS) delete process.env[k];
+    restoreEnv = isolateEnv([...XDG_VARS, 'XDG_RUNTIME_DIR', 'HOME']);
 });
 
 afterEach(() => {
-    for (const k of ENV_KEYS) {
-        if (savedEnv[k] === undefined) delete process.env[k];
-        else process.env[k] = savedEnv[k];
-    }
+    restoreEnv();
 });
 
 describe('xdg', () => {

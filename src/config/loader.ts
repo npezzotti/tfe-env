@@ -11,6 +11,8 @@ const ENV_VAR_MAP = {
   capacityMemory: 'TFE_ENV_CAPACITY_MEMORY'
 } as const satisfies Partial<Record<keyof TfeEnvConfig, string>>;
 
+export const ENV_OVERRIDE_VARS = Object.values(ENV_VAR_MAP);
+
 /**
  * Reads a JSON file from the specified path and returns its contents as an object.
  * @param path Path to the JSON file

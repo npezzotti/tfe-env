@@ -5,16 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { envOverridesInEffect, loadConfig, tryLoadConfig } from '../../src/config/loader.js';
-
-const ENV_KEYS = [
-  'TFE_ENV_IMAGE',
-  'TFE_ENV_HOSTNAME',
-  'TFE_ENV_LICENSE',
-  'TFE_ENV_ENCRYPTION_PASSWORD',
-  'TFE_ENV_CAPACITY_CONCURRENCY',
-  'TFE_ENV_CAPACITY_MEMORY',
-  'XDG_CONFIG_HOME',
-] as const;
+import { ENV_OVERRIDE_VARS, isolateEnv } from '../helpers/env.js';
 
 const baseConfig = {
   image: 'hashicorp/terraform-enterprise:latest',
@@ -24,7 +15,7 @@ const baseConfig = {
 };
 
 let tempDirs: string[] = [];
-let savedEnv: Record<string, string | undefined> = {};
+let restoreEnv: () => void = () => {};
 
 function makeTempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'tfe-env-config-test-'));
@@ -43,21 +34,11 @@ function setEnv(key: string, value: string): void {
 }
 
 beforeEach(() => {
-  savedEnv = {};
-  for (const key of ENV_KEYS) {
-    savedEnv[key] = process.env[key];
-    delete process.env[key];
-  }
+  restoreEnv = isolateEnv([...ENV_OVERRIDE_VARS, 'XDG_CONFIG_HOME']);
 });
 
 afterEach(() => {
-  for (const key of ENV_KEYS) {
-    if (savedEnv[key] === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = savedEnv[key];
-    }
-  }
+  restoreEnv();
   for (const dir of tempDirs) {
     rmSync(dir, { recursive: true, force: true });
   }

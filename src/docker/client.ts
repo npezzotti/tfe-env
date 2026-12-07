@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { Readable, Stream } from 'node:stream';
+import type { Duplex, Readable } from 'node:stream';
 import Docker from 'dockerode';
 import type { Logger } from '../util/logger.js';
 import { TfeEnvConfig } from '../config/schema.js';
@@ -260,7 +260,7 @@ function waitForStreamEnd(stream: NodeJS.ReadableStream): Promise<void> {
 
 /** Attaches the local terminal to an exec stream (raw mode, stdin piping, window resizing)
  *  and resolves once the remote side finishes. Always restores the terminal state. */
-async function runInteractive(exec: Docker.Exec, stream: Stream.Duplex): Promise<void> {
+async function runInteractive(exec: Docker.Exec, stream: Duplex): Promise<void> {
   const { stdin, stdout } = process;
   const wasRaw = stdin.isTTY ? stdin.isRaw : false;
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,8 +9,9 @@ import { writeState } from '../../src/state/store.js';
 import type { TfeEnvStatus } from '../../src/state/schema.js';
 import type { Logger } from '../../src/util/logger.js';
 import { ENV_OVERRIDE_VARS, XDG_VARS, isolateEnv } from '../helpers/env.js';
+import { testConfig, writeConfig } from '../helpers/config.js';
 
-const silentLogger = { info() {}, debug() {}, warn() {}, error() {} } as unknown as Logger;
+const silentLogger = { info() { }, debug() { }, warn() { }, error() { } } as unknown as Logger;
 
 describe('renewTfeEnvCert', () => {
   let dir: string;
@@ -36,18 +37,6 @@ describe('renewTfeEnvCert', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  function writeConfig(hostname: string): string {
-    const file = join(dir, `${hostname}.json`);
-    writeFileSync(file, JSON.stringify({
-      image: 'hashicorp/terraform-enterprise:latest',
-      hostname,
-      licenseKey: 'license',
-      encryptionPassword: 'secret',
-      acme: { enabled: true, challenge: 'dns-01', dnsProvider: 'manual', email: 'ops@example.com', staging: true },
-    }));
-    return file;
-  }
-
   function writeEnvState(hostname: string, status: TfeEnvStatus = 'running'): void {
     writeState({
       schemaVersion: 1,
@@ -63,7 +52,9 @@ describe('renewTfeEnvCert', () => {
   it('rejects a hostname that differs from the current environment without writing certs', async () => {
     writeEnvState('b.example.com');
     await assert.rejects(
-      renewTfeEnvCert(silentLogger, writeConfig('a.example.com')),
+      renewTfeEnvCert(silentLogger, writeConfig(dir, testConfig('a.example.com', {
+        acme: { enabled: true, challenge: 'dns-01', dnsProvider: 'manual', email: 'ops@example.com', staging: true },
+      }))),
       /a\.example\.com does not match .* b\.example\.com/,
     );
     assert.equal(existsSync(join(dir, 'data', 'tfe-env', 'certs')), false);
@@ -71,21 +62,29 @@ describe('renewTfeEnvCert', () => {
 
   it('proceeds to issuance when the hostname matches the current environment', async () => {
     writeEnvState('a.example.com');
-    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('a.example.com')), /interactive terminal/);
+    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig(dir, testConfig('a.example.com', {
+      acme: { enabled: true, challenge: 'dns-01', dnsProvider: 'manual', email: 'ops@example.com', staging: true },
+    }))), /interactive terminal/);
   });
 
   it('proceeds to issuance when the hostname differs only in case', async () => {
     writeEnvState('TFE.Example.com');
-    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('tfe.example.com')), /interactive terminal/);
+    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig(dir, testConfig('tfe.example.com', {
+      acme: { enabled: true, challenge: 'dns-01', dnsProvider: 'manual', email: 'ops@example.com', staging: true },
+    }))), /interactive terminal/);
   });
 
   it('proceeds to issuance for a new hostname when the environment is stopped', async () => {
     writeEnvState('b.example.com', 'stopped');
-    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('a.example.com')), /interactive terminal/);
+    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig(dir, testConfig('a.example.com', {
+      acme: { enabled: true, challenge: 'dns-01', dnsProvider: 'manual', email: 'ops@example.com', staging: true },
+    }))), /interactive terminal/);
   });
 
   it('proceeds to issuance when the environment was destroyed', async () => {
     writeEnvState('b.example.com', 'destroyed');
-    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig('a.example.com')), /interactive terminal/);
+    await assert.rejects(renewTfeEnvCert(silentLogger, writeConfig(dir, testConfig('a.example.com', {
+      acme: { enabled: true, challenge: 'dns-01', dnsProvider: 'manual', email: 'ops@example.com', staging: true },
+    }))), /interactive terminal/);
   });
 });

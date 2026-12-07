@@ -32,3 +32,11 @@ export function containerState(status: string, startedAgoMs = 0): InspectResult 
     },
   };
 }
+
+export function stubImagePresent(inspect: () => Promise<{ Id: string }>) {
+  mock.method(
+    Docker.prototype,
+    'getImage',
+    () => ({ inspect }) as unknown as Docker.Image,
+  );
+}

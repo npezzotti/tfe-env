@@ -9,6 +9,7 @@ import { createServerContext } from '../../src/mcp/context.js';
 import { redactConfig, registerEnvTools } from '../../src/mcp/tools/env.js';
 import type { Logger } from '../../src/util/logger.js';
 import { ENV_OVERRIDE_VARS, isolateEnv } from '../helpers/env.js';
+import { testConfig, writeConfig } from '../helpers/config.js';
 
 const silentLogger: Logger = { info() { }, debug() { }, warn() { }, error() { } } as unknown as Logger;
 
@@ -22,15 +23,6 @@ function registerHandlers(configPath?: string): Map<string, Handler> {
   const ctx = createServerContext(silentLogger, { allowDestructive: false, allowSecrets: false, configPath });
   registerEnvTools(server, ctx);
   return handlers;
-}
-
-function writeConfig(path: string, hostname: string): void {
-  writeFileSync(path, JSON.stringify({
-    image: 'hashicorp/terraform-enterprise:latest',
-    hostname,
-    licenseKey: 'license',
-    encryptionPassword: 'secret',
-  }));
 }
 
 async function configHostname(handlers: Map<string, Handler>, args: Record<string, unknown> = {}): Promise<string> {
@@ -47,9 +39,9 @@ describe('registerEnvTools config path', () => {
     dir = mkdtempSync(join(tmpdir(), 'tfe-env-mcp-test-'));
     process.env.XDG_CONFIG_HOME = dir;
     mkdirSync(join(dir, 'tfe-env'));
-    writeConfig(join(dir, 'tfe-env', 'config.json'), 'default.example.com');
-    writeConfig(join(dir, 'startup.json'), 'startup.example.com');
-    writeConfig(join(dir, 'call.json'), 'call.example.com');
+    writeConfig(join(dir, 'tfe-env'), testConfig('default.example.com'));
+    writeConfig(dir, testConfig('startup.example.com'), 'startup.json');
+    writeConfig(dir, testConfig('call.example.com'), 'call.json');
   });
 
   afterEach(() => {

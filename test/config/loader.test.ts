@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { envOverridesInEffect, loadConfig, tryLoadConfig } from '../../src/config/loader.js';
 import { ENV_OVERRIDE_VARS, isolateEnv } from '../helpers/env.js';
+import { writeConfig } from '../helpers/config.js';
 
 const baseConfig = {
   image: 'hashicorp/terraform-enterprise:latest',
@@ -21,12 +22,6 @@ function makeTempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'tfe-env-config-test-'));
   tempDirs.push(dir);
   return dir;
-}
-
-function writeConfig(dir: string, config: unknown): string {
-  const file = join(dir, 'config.json');
-  writeFileSync(file, JSON.stringify(config), 'utf8');
-  return file;
 }
 
 function setEnv(key: string, value: string): void {

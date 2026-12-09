@@ -8,23 +8,11 @@ import Docker from 'dockerode';
 import { startTfeEnv } from '../../src/lifecycle/start.js';
 import { loadConfig } from '../../src/config/loader.js';
 import { computeConfigHash, readState, writeState } from '../../src/state/store.js';
-import { stubDockerPing, stubImagePresent } from '../helpers/docker.js';
+import { stubDockerPing, stubImagePresent, fakeContainer } from '../helpers/docker.js';
 import { silentLogger } from '../helpers/logger.js';
 import { stubFetch } from '../helpers/fetch.js';
 import { ENV_OVERRIDE_VARS, XDG_VARS, isolateEnv } from '../helpers/env.js';
 import { writeConfig } from '../helpers/config.js';
-
-function fakeContainer(name: string): Docker.Container {
-  return {
-    start: async () => { },
-    inspect: async () => ({
-      Id: 'container-id',
-      Name: `/${name}`,
-      State: { Status: 'running', StartedAt: new Date().toISOString() },
-      Config: { Image: 'hashicorp/terraform-enterprise:latest' },
-    }),
-  } as unknown as Docker.Container;
-}
 
 describe('startTfeEnv', () => {
   let dir: string;

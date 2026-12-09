@@ -19,7 +19,7 @@ export async function logsTfeEnv(logsOpts: LogsLifecycleOptions, logger: Logger)
   let until = logsOpts.until ? parseDuration('until', logsOpts.until, now) : undefined;
 
   if (since !== undefined && until !== undefined && since >= until) {
-    throw new Error('Invalid time range: --since must be earlier than --until.');
+    throw new Error('Invalid time range: since must be earlier than until.');
   }
 
   logger.debug(`Log time bounds: since=${since ?? 'none'} until=${until ?? 'none'} tail=${logsOpts.tail ?? 'none'}`);

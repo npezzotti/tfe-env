@@ -1,5 +1,7 @@
 import { mock } from 'node:test';
 import Docker from 'dockerode';
+import DockerModem from 'docker-modem';
+import type { Readable } from 'node:stream';
 
 // client.ts holds a module-private Docker instance, so stub methods on the prototype.
 // ping() is overloaded in dockerode's typings; the cast only satisfies TypeScript.
@@ -13,7 +15,11 @@ export function stubDockerPing(err: Error | null = null) {
   );
 }
 
-export type InspectResult = { State: { Status: string; Running: boolean; StartedAt: string } };
+export type InspectResult = {
+  State: { Status: string; Running: boolean; StartedAt: string };
+  Id?: string;
+  Config?: { Tty?: boolean; Image?: string };
+};
 
 export function stubContainerInspect(inspect: () => Promise<InspectResult>) {
   return mock.method(
@@ -38,6 +44,18 @@ export function stubImagePresent(inspect: () => Promise<{ Id: string }>) {
     Docker.prototype,
     'getImage',
     () => ({ inspect }) as unknown as Docker.Image,
+  );
+}
+
+// client.ts reaches the docker-modem instance through its private `docker` object,
+// so stub `dial` on the Modem prototype (shared by all Docker instances).
+type DialCallback = (err: Error | null, stream?: unknown) => void;
+
+export function stubDockerDial(stream: Readable | null, err: Error | null = null) {
+  return mock.method(
+    DockerModem.prototype,
+    'dial',
+    ((_opts: unknown, cb: DialCallback) => cb(err, stream)) as unknown as typeof DockerModem.prototype.dial,
   );
 }
 

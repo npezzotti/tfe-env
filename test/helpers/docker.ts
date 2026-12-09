@@ -40,3 +40,18 @@ export function stubImagePresent(inspect: () => Promise<{ Id: string }>) {
     () => ({ inspect }) as unknown as Docker.Image,
   );
 }
+
+export function fakeContainer(name: string, overrides: Record<string, unknown> = {}): Docker.Container {
+  return {
+    start: async () => { },
+    inspect: async () => ({
+      Id: 'container-id',
+      Name: `/${name}`,
+      ...containerState('running'),
+      Config: { Image: 'hashicorp/terraform-enterprise:latest' },
+    }),
+    stop: async () => { },
+    remove: async () => { },
+    ...overrides,
+  } as unknown as Docker.Container;
+}

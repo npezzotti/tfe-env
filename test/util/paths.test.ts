@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { isolateEnv, XDG_VARS } from "../helpers/env.js";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { ensureDir, lockPath, resolveWorkingDir, statePath, workingDirPath } from "../../src/util/paths.js";
@@ -17,7 +17,7 @@ beforeEach(() => {
 
 afterEach(() => {
     restoreEnv();
-    rmdirSync(dir, { recursive: true });
+    rmSync(dir, { recursive: true, force: true });
 })
 
 describe('workingDirPath', () => {

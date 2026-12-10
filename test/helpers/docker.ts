@@ -15,6 +15,19 @@ export function stubDockerPing(err: Error | null = null) {
   );
 }
 
+type VersionCallback = (err: Error | null, data?: { Version?: string; ApiVersion?: string }) => void;
+
+export function stubDockerVersion(
+  data: { Version?: string; ApiVersion?: string } = { Version: '27.0.0', ApiVersion: '1.46' },
+  err: Error | null = null,
+) {
+  return mock.method(
+    Docker.prototype,
+    'version',
+    ((cb: VersionCallback) => cb(err, err ? undefined : data)) as unknown as typeof Docker.prototype.version,
+  );
+}
+
 export type InspectResult = {
   State: { Status: string; Running: boolean; StartedAt: string };
   Id?: string;

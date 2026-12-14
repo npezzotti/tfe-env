@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Docker from 'dockerode';
@@ -24,6 +24,7 @@ describe('startTfeEnv', () => {
     process.env.XDG_CONFIG_HOME = join(dir, 'config');
     process.env.XDG_DATA_HOME = join(dir, 'data');
     process.env.XDG_STATE_HOME = join(dir, 'state');
+    stubDockerPing();
   });
 
   afterEach(() => {
@@ -53,7 +54,6 @@ describe('startTfeEnv', () => {
       updatedAt: new Date().toISOString(),
     });
 
-    stubDockerPing();
     mock.method(Docker.prototype, 'getContainer', () => ({
       inspect: async () => ({ State: { Status: 'running' } }),
     }) as unknown as Docker.Container);
@@ -69,7 +69,6 @@ describe('startTfeEnv', () => {
 
   it('marks the state as errored when the container fails to start', async () => {
     const configPath = writeConfig(dir);
-    stubDockerPing();
     stubImagePresent(async () => ({ Id: 'sha256:img' }));
     mock.method(Docker.prototype, 'createContainer', async () => {
       throw new Error('create failed');
@@ -81,7 +80,6 @@ describe('startTfeEnv', () => {
 
   it('starts the container and records running state', async () => {
     const configPath = writeConfig(dir);
-    stubDockerPing();
     stubImagePresent(async () => ({ Id: 'sha256:img' }));
     mock.method(Docker.prototype, 'createContainer', async () => fakeContainer('tfe'));
     stubFetch(async () => new Response('ok', { status: 200 }));

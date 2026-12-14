@@ -1,7 +1,7 @@
 import { mock } from 'node:test';
 import Docker from 'dockerode';
 import DockerModem from 'docker-modem';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 
 // client.ts holds a module-private Docker instance, so stub methods on the prototype.
 // ping() is overloaded in dockerode's typings; the cast only satisfies TypeScript.
@@ -40,6 +40,38 @@ export function stubContainerInspect(inspect: () => Promise<InspectResult>) {
     'getContainer',
     () => ({ inspect }) as unknown as Docker.Container,
   );
+}
+
+export function stubContainerExec(
+  inspect: () => Promise<InspectResult>,
+  exec: () => Promise<unknown>,
+) {
+  return mock.method(
+    Docker.prototype,
+    'getContainer',
+    () => ({ inspect, exec }) as unknown as Docker.Container,
+  );
+}
+
+function muxFrame(type: 1 | 2, payload: string): Buffer {
+  const payloadBuf = Buffer.from(payload);
+  const header = Buffer.alloc(8);
+  header[0] = type;
+  header.writeUint32BE(payload.length, 4);
+  return Buffer.concat([header, payloadBuf]);
+}
+
+export function fakeExec({ stdout = '', stderr = '', exitCode = 0 } = {}) {
+  const frames = [
+    ...(stdout ? [muxFrame(1, stdout)] : []),
+    ...(stderr ? [muxFrame(2, stderr)] : []),
+  ];
+
+  return {
+    start: async () => Readable.from(frames),
+    inspect: async () => ({ ExitCode: exitCode }),
+    resize: async () => { },
+  };
 }
 
 export function containerState(status: string, startedAgoMs = 0): InspectResult {

@@ -22,6 +22,7 @@ describe('stopTfeEnv', () => {
         process.env.XDG_CONFIG_HOME = join(dir, 'config');
         process.env.XDG_DATA_HOME = join(dir, 'data');
         process.env.XDG_STATE_HOME = join(dir, 'state');
+        stubDockerPing();
     });
 
     afterEach(() => {
@@ -45,7 +46,6 @@ describe('stopTfeEnv', () => {
             startedAt: null,
             updatedAt: new Date().toISOString(),
         });
-        stubDockerPing();
         mock.method(Docker.prototype, 'getContainer', () => fakeContainer('test-tfe-env'));
 
         const progress: string[] = [];
@@ -61,19 +61,16 @@ describe('stopTfeEnv', () => {
     });
 
     it('throws when no state is found', async () => {
-        stubDockerPing();
 
         await assert.rejects(stopTfeEnv(silentLogger), /No Terraform Enterprise environment found. Run 'tfe-env start' to create it./);
     });
 
     it('throws when status is terminal', async () => {
-        stubDockerPing();
         resetState();
         await assert.rejects(stopTfeEnv(silentLogger), /Terraform Enterprise environment is destroyed. Run 'tfe-env start' to create it./);
     });
 
     it('throws when container name is missing from state', async () => {
-        stubDockerPing();
         writeState({
             schemaVersion: 1,
             status: 'running',
@@ -98,7 +95,6 @@ describe('stopTfeEnv', () => {
             updatedAt: new Date().toISOString(),
         });
 
-        stubDockerPing();
 
         const seenStatuses: (string | undefined)[] = [];
         mock.method(Docker.prototype, 'getContainer', () =>
@@ -128,7 +124,6 @@ describe('stopTfeEnv', () => {
             updatedAt: new Date(Date.now() - 360_000).toISOString(),
         });
 
-        stubDockerPing();
         mock.method(Docker.prototype, 'getContainer', () => fakeContainer('test-tfe-env'));
 
         const progress: string[] = [];

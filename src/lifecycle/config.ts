@@ -10,7 +10,9 @@ export async function showConfig(edit: boolean, configPath?: string): Promise<Tf
     const editorArgs = editor.split(' ');
     const editorCommand = editorArgs.shift()!;
     const res = childProcess.spawnSync(editorCommand, [...editorArgs, configPath], { stdio: 'inherit' });
-    res.status !== 0 && process.exit(res.status);
+    if (res.status !== 0) {
+      process.exit(res.status ?? 1);
+    }
     return loadConfig({ configPath });
   }
 

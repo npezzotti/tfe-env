@@ -150,7 +150,7 @@ describe('showConfig', () => {
         assert.deepEqual(readFileSync(argsFile, 'utf8').trim().split('\n'), [resolve(join(dir, 'config.json'))]);
     });
 
-    it('calls process.exit with the editor\'s exit d code', async () => {
+    it('calls process.exit with the editor\'s exit code', async () => {
         const editor = fileURLToPath(new URL('../fixtures/editor-non-zero-exit.sh', import.meta.url));
         process.env.EDITOR = editor;
         const exit = mock.method(
@@ -166,6 +166,8 @@ describe('showConfig', () => {
     });
 
     it('calls process.exit with exit code 1 when the editor doesn\'t exist', async () => {
+        process.env.XDG_CONFIG_HOME = dir;
+        const configPath = writeConfig(dir, testConfig());
         process.env.EDITOR = 'nonexistent-editor';
         const exit = mock.method(
             process,
@@ -173,7 +175,7 @@ describe('showConfig', () => {
             ((_code: number) => { }) as unknown as typeof process.exit,
         );
         
-        await showConfig(true);
+        await showConfig(true, configPath);
 
         assert.equal(exit.mock.callCount(), 1);
         assert.equal(exit.mock.calls[0]?.arguments[0], 1);

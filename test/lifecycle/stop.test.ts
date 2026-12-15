@@ -18,7 +18,7 @@ describe('stopTfeEnv', () => {
 
     beforeEach(() => {
         restoreEnv = isolateEnv([...ENV_OVERRIDE_VARS, ...XDG_VARS]);
-        dir = mkdtempSync(join(tmpdir(), 'tfe-env-start-test-'));
+        dir = mkdtempSync(join(tmpdir(), 'tfe-env-stop-test-'));
         process.env.XDG_CONFIG_HOME = join(dir, 'config');
         process.env.XDG_DATA_HOME = join(dir, 'data');
         process.env.XDG_STATE_HOME = join(dir, 'state');

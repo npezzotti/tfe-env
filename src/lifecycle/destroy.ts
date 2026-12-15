@@ -16,7 +16,7 @@ export async function destroyTfeEnv(logger: Logger, onProgress?: ProgressCallbac
 
   const containerName = readState()?.containerName;
   if (containerName) {
-    onProgress?.('Stopping Terrafom Enterprise container');
+    onProgress?.('Stopping Terraform Enterprise container');
     await stopContainer(containerName, logger);
     updateState({ status: 'stopped', containerName: null, containerId: null, startedAt: null });
   }

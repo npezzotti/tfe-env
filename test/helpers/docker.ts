@@ -118,3 +118,11 @@ export function fakeContainer(name: string, overrides: Record<string, unknown> =
     ...overrides,
   } as unknown as Docker.Container;
 }
+
+export function stubRemoveVolume(remove: () => Promise<void>) {
+  mock.method(
+    Docker.prototype,
+    'getVolume',
+    () => ({ remove }) as unknown as Docker.Volume,
+  );
+}

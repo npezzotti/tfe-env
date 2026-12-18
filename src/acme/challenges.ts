@@ -2,7 +2,7 @@ import { Authorization } from "acme-client";
 import { createServer, Server } from 'node:http';
 
 import { AcmeConfig } from "../config/schema.js";
-import { createDnsProvider } from "./providers/types.js";
+import { createDnsProvider, DnsProvider } from "./providers/types.js";
 import { Challenge } from "acme-client/types/rfc8555.js";
 
 export interface ChallengeHandler {
@@ -20,8 +20,10 @@ export function createChallengeHandler(config: AcmeConfig): ChallengeHandler {
   }
 }
 
-function createDns01Handler(config: AcmeConfig): ChallengeHandler {
-  const dns = createDnsProvider(config);
+export function createDns01Handler(
+  config: AcmeConfig,
+  dns: DnsProvider = createDnsProvider(config),
+): ChallengeHandler {
   const handles = new Map<string, string>();
 
   return {
@@ -42,7 +44,7 @@ function createDns01Handler(config: AcmeConfig): ChallengeHandler {
   }
 }
 
-function createHttp01Handler(): ChallengeHandler {
+export function createHttp01Handler(port = 80): ChallengeHandler {
   const tokens = new Map<string, string>();
   let server: Server | undefined;
 
@@ -55,19 +57,19 @@ function createHttp01Handler(): ChallengeHandler {
       const s = createServer((req, res) => {
         const path = (req.url ?? '').split('?')[0];
         const prefix = '/.well-known/acme-challenge/';
-        const body = req.method === 'GET' && path?.startsWith(prefix) ? tokens.get(challenge.token) : undefined;
+        const body = req.method === 'GET' && path?.startsWith(prefix) ? tokens.get(path.slice(prefix.length)) : undefined;
         res.writeHead(200, { 'Content-Type': 'text/plain' }).end(body)
       });
 
       await new Promise<void>((resolve, reject) => {
         s.once('error', reject);
-        s.listen(80, resolve);
+        s.listen(port, resolve);
       });
       server = s;
     },
     async remove(_authz, challenge): Promise<void> {
       tokens.delete(challenge.token);
-      if (!server) return;
+      if (!server || tokens.size > 0) return;
       const s = server;
       server = undefined;
       await new Promise<void>((resolve) => {

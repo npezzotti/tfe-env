@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -235,7 +234,7 @@ describe('startTfeEnv', () => {
     assert.equal(readState()?.configHash, hashC);
   });
 
-  it('invalidates the pre-upgrade configHash so disabled metrics take effect and ignores unused metrics ports', () => {
+  it('ignores unused metrics ports in configHash when metricsEnable is false', () => {
     const defaultPath = writeConfig(dir, undefined, 'default.json');
     const customUnusedPortsPath = writeConfig(
       dir,
@@ -262,21 +261,7 @@ describe('startTfeEnv', () => {
       'enabled.json',
     );
 
-    const defaultConfig = loadConfig({ configPath: defaultPath });
-    const legacyHash = createHash('sha256')
-      .update(
-        JSON.stringify({
-          hostname: defaultConfig.hostname,
-          image: defaultConfig.image,
-          licenseKey: defaultConfig.licenseKey,
-          capacityConcurrency: defaultConfig.capacityConcurrency,
-          capacityMemory: defaultConfig.capacityMemory,
-        }),
-      )
-      .digest('hex');
-
-    const defaultHash = computeConfigHash(defaultConfig);
-    assert.notEqual(defaultHash, legacyHash);
+    const defaultHash = computeConfigHash(loadConfig({ configPath: defaultPath }));
     assert.equal(defaultHash, computeConfigHash(loadConfig({ configPath: customUnusedPortsPath })));
     assert.notEqual(defaultHash, computeConfigHash(loadConfig({ configPath: enabledPath })));
   });

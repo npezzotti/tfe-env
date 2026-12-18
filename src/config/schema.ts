@@ -75,6 +75,8 @@ export const extraEnvSchema = z
   })
   .default({});
 
+const RESERVED_APP_PORTS = new Set([80, 443]);
+
 export const configSchema = z.object({
   image: z.string().min(1, "'image' name cannot be empty"),
   hostname: z.string().min(1, "'hostname' cannot be empty"),
@@ -94,6 +96,30 @@ export const configSchema = z.object({
     caBundle: "/etc/ssl/private/terraform-enterprise/bundle.pem",
   }),
   acme: acmeSchema,
+}).superRefine((config, ctx) => {
+  if (!config.metricsEnable) return;
+
+  if (RESERVED_APP_PORTS.has(config.metricsHttpPort)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['metricsHttpPort'],
+      message: `Port ${config.metricsHttpPort} is reserved for Terraform Enterprise application traffic`,
+    });
+  }
+  if (RESERVED_APP_PORTS.has(config.metricsHttpsPort)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['metricsHttpsPort'],
+      message: `Port ${config.metricsHttpsPort} is reserved for Terraform Enterprise application traffic`,
+    });
+  }
+  if (config.metricsHttpPort === config.metricsHttpsPort) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['metricsHttpsPort'],
+      message: `'metricsHttpsPort' must be different from 'metricsHttpPort' (${config.metricsHttpPort})`,
+    });
+  }
 });
 
 export type TfeEnvConfig = z.infer<typeof configSchema>;

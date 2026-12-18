@@ -299,6 +299,34 @@ describe('loadConfig', () => {
       },
     );
   });
+
+  it('rejects colliding metrics ports when metricsEnable is true', () => {
+    const dir = makeTempDir();
+    const appPortConflict = writeConfig(
+      dir,
+      { ...baseConfig, metricsEnable: true, metricsHttpPort: 80, metricsHttpsPort: 443 },
+      'app-port.json',
+    );
+    assert.throws(
+      () => loadConfig({ configPath: appPortConflict }),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.match(err.message, /metricsHttpPort: Port 80 is reserved/);
+        assert.match(err.message, /metricsHttpsPort: Port 443 is reserved/);
+        return true;
+      },
+    );
+
+    const duplicateMetricsPort = writeConfig(
+      dir,
+      { ...baseConfig, metricsEnable: true, metricsHttpPort: 9090, metricsHttpsPort: 9090 },
+      'dup-port.json',
+    );
+    assert.throws(
+      () => loadConfig({ configPath: duplicateMetricsPort }),
+      /metricsHttpsPort: 'metricsHttpsPort' must be different from 'metricsHttpPort'/,
+    );
+  });
 });
 
 describe('tryLoadConfig', () => {

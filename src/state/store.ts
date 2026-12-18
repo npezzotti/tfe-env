@@ -16,8 +16,8 @@ export function computeConfigHash(config: ReturnType<typeof loadConfig>): string
     licenseKey: config.licenseKey,
     capacityConcurrency: config.capacityConcurrency,
     capacityMemory: config.capacityMemory,
-    tfeRunPipelineImage: config.tfeRunPipelineImage,
-    extraEnv: sortedExtraEnv,
+    ...(config.tfeRunPipelineImage !== null ? { tfeRunPipelineImage: config.tfeRunPipelineImage } : {}),
+    ...(sortedExtraEnv.length > 0 ? { extraEnv: sortedExtraEnv } : {}),
   });
   return createHash('sha256').update(relevant).digest('hex');
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -194,5 +195,23 @@ describe('startTfeEnv', () => {
     assert.ok(createCalls[0]!.Env?.includes('TFE_ATLAS_DB_POOL=64'));
     assert.equal(readState()?.containerName, 'tfe-new');
     assert.equal(readState()?.configHash, hashC);
+  });
+
+  it('preserves the legacy configHash when extraEnv is empty and tfeRunPipelineImage is null', () => {
+    const configPath = writeConfig(dir);
+    const config = loadConfig({ configPath });
+    const legacyHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          hostname: config.hostname,
+          image: config.image,
+          licenseKey: config.licenseKey,
+          capacityConcurrency: config.capacityConcurrency,
+          capacityMemory: config.capacityMemory,
+        }),
+      )
+      .digest('hex');
+
+    assert.equal(computeConfigHash(config), legacyHash);
   });
 });

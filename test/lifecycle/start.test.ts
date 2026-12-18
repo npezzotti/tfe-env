@@ -235,21 +235,49 @@ describe('startTfeEnv', () => {
     assert.equal(readState()?.configHash, hashC);
   });
 
-  it('preserves the legacy configHash when extraEnv is empty and tfeRunPipelineImage is null', () => {
-    const configPath = writeConfig(dir);
-    const config = loadConfig({ configPath });
+  it('invalidates the pre-upgrade configHash so disabled metrics take effect and ignores unused metrics ports', () => {
+    const defaultPath = writeConfig(dir, undefined, 'default.json');
+    const customUnusedPortsPath = writeConfig(
+      dir,
+      {
+        image: 'hashicorp/terraform-enterprise:latest',
+        hostname: 'tfe.example.com',
+        licenseKey: 'license',
+        encryptionPassword: 'secret',
+        metricsEnable: false,
+        metricsHttpPort: 9190,
+        metricsHttpsPort: 9191,
+      },
+      'unused-ports.json',
+    );
+    const enabledPath = writeConfig(
+      dir,
+      {
+        image: 'hashicorp/terraform-enterprise:latest',
+        hostname: 'tfe.example.com',
+        licenseKey: 'license',
+        encryptionPassword: 'secret',
+        metricsEnable: true,
+      },
+      'enabled.json',
+    );
+
+    const defaultConfig = loadConfig({ configPath: defaultPath });
     const legacyHash = createHash('sha256')
       .update(
         JSON.stringify({
-          hostname: config.hostname,
-          image: config.image,
-          licenseKey: config.licenseKey,
-          capacityConcurrency: config.capacityConcurrency,
-          capacityMemory: config.capacityMemory,
+          hostname: defaultConfig.hostname,
+          image: defaultConfig.image,
+          licenseKey: defaultConfig.licenseKey,
+          capacityConcurrency: defaultConfig.capacityConcurrency,
+          capacityMemory: defaultConfig.capacityMemory,
         }),
       )
       .digest('hex');
 
-    assert.equal(computeConfigHash(config), legacyHash);
+    const defaultHash = computeConfigHash(defaultConfig);
+    assert.notEqual(defaultHash, legacyHash);
+    assert.equal(defaultHash, computeConfigHash(loadConfig({ configPath: customUnusedPortsPath })));
+    assert.notEqual(defaultHash, computeConfigHash(loadConfig({ configPath: enabledPath })));
   });
 });

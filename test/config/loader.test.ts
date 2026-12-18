@@ -55,6 +55,9 @@ describe('loadConfig', () => {
     assert.equal(config.capacityConcurrency, null);
     assert.equal(config.capacityMemory, null);
     assert.equal(config.tfeRunPipelineImage, null);
+    assert.equal(config.metricsEnable, false);
+    assert.equal(config.metricsHttpPort, 9090);
+    assert.equal(config.metricsHttpsPort, 9091);
     assert.deepEqual(config.extraEnv, {});
     assert.equal(config.acme, undefined);
     assert.equal(config.tls.certFile, '/etc/ssl/private/terraform-enterprise/cert.pem');
@@ -210,7 +213,6 @@ describe('loadConfig', () => {
       extraEnv: {
         TFE_ATLAS_YJIT_ENABLED: true,
         TFE_ATLAS_DB_POOL: 32,
-        TFE_METRICS_ENABLE: false,
         http_proxy: 'http://proxy.example.com:8080',
         no_proxy: 'localhost,127.0.0.1',
       },
@@ -221,7 +223,6 @@ describe('loadConfig', () => {
     assert.deepEqual(config.extraEnv, {
       TFE_ATLAS_YJIT_ENABLED: 'true',
       TFE_ATLAS_DB_POOL: '32',
-      TFE_METRICS_ENABLE: 'false',
       http_proxy: 'http://proxy.example.com:8080',
       no_proxy: 'localhost,127.0.0.1',
     });
@@ -258,6 +259,9 @@ describe('loadConfig', () => {
       extraEnv: {
         TFE_HOSTNAME: 'other.example.com',
         TFE_TLS_CERT_FILE: '/tmp/cert.pem',
+        TFE_METRICS_ENABLE: true,
+        TFE_METRICS_HTTP_PORT: 9090,
+        TFE_METRICS_HTTPS_PORT: 9091,
       },
     });
 
@@ -267,6 +271,9 @@ describe('loadConfig', () => {
         assert.ok(err instanceof Error);
         assert.match(err.message, /extraEnv\.TFE_HOSTNAME: 'TFE_HOSTNAME' is managed by config field 'hostname'/);
         assert.match(err.message, /extraEnv\.TFE_TLS_CERT_FILE: 'TFE_TLS_CERT_FILE' is managed by config field 'tls\.certFile'/);
+        assert.match(err.message, /extraEnv\.TFE_METRICS_ENABLE: 'TFE_METRICS_ENABLE' is managed by config field 'metricsEnable'/);
+        assert.match(err.message, /extraEnv\.TFE_METRICS_HTTP_PORT: 'TFE_METRICS_HTTP_PORT' is managed by config field 'metricsHttpPort'/);
+        assert.match(err.message, /extraEnv\.TFE_METRICS_HTTPS_PORT: 'TFE_METRICS_HTTPS_PORT' is managed by config field 'metricsHttpsPort'/);
         return true;
       },
     );

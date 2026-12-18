@@ -102,7 +102,7 @@ describe('startTfeEnv', () => {
     assert.ok(existsSync(join(dir, 'data', 'tfe-env', 'certs', 'cert.pem')));
   });
 
-  it('passes extraEnv to the container and overrides TFE_METRICS_ENABLE without duplicates', async () => {
+  it('passes extraEnv to the container and omits metrics port bindings when metricsEnable is false', async () => {
     const configPath = writeConfig(dir, {
       image: 'hashicorp/terraform-enterprise:latest',
       hostname: 'tfe.example.com',
@@ -111,7 +111,6 @@ describe('startTfeEnv', () => {
       extraEnv: {
         TFE_ATLAS_YJIT_ENABLED: true,
         TFE_ATLAS_DB_POOL: 32,
-        TFE_METRICS_ENABLE: false,
         http_proxy: 'http://proxy.example.com:8080',
       },
     });
@@ -122,14 +121,53 @@ describe('startTfeEnv', () => {
     await startTfeEnv(silentLogger, configPath);
 
     assert.equal(createCalls.length, 1);
-    const env = createCalls[0]!.Env ?? [];
+    const opts = createCalls[0]!;
+    const env = opts.Env ?? [];
     assert.ok(env.includes('TFE_ATLAS_YJIT_ENABLED=true'));
     assert.ok(env.includes('TFE_ATLAS_DB_POOL=32'));
     assert.ok(env.includes('http_proxy=http://proxy.example.com:8080'));
-    assert.deepEqual(
-      env.filter((e) => e.startsWith('TFE_METRICS_ENABLE=')),
-      ['TFE_METRICS_ENABLE=false'],
-    );
+    assert.ok(env.includes('TFE_METRICS_ENABLE=false'));
+    assert.equal(env.some((e) => e.startsWith('TFE_METRICS_HTTP_PORT=')), false);
+    assert.equal(env.some((e) => e.startsWith('TFE_METRICS_HTTPS_PORT=')), false);
+    assert.deepEqual(opts.HostConfig?.PortBindings, {
+      '443/tcp': [{ HostPort: '443' }],
+      '80/tcp': [{ HostPort: '80' }],
+    });
+    assert.equal(opts.ExposedPorts, undefined);
+  });
+
+  it('configures metrics env vars and port bindings when metricsEnable is true', async () => {
+    const configPath = writeConfig(dir, {
+      image: 'hashicorp/terraform-enterprise:latest',
+      hostname: 'tfe.example.com',
+      licenseKey: 'license',
+      encryptionPassword: 'secret',
+      metricsEnable: true,
+      metricsHttpPort: 9190,
+      metricsHttpsPort: 9191,
+    });
+    stubImagePresent(async () => ({ Id: 'sha256:img' }));
+    const createCalls = stubCreateContainer(fakeContainer('tfe'));
+    stubFetch(async () => new Response('ok', { status: 200 }));
+
+    await startTfeEnv(silentLogger, configPath);
+
+    assert.equal(createCalls.length, 1);
+    const opts = createCalls[0]!;
+    const env = opts.Env ?? [];
+    assert.ok(env.includes('TFE_METRICS_ENABLE=true'));
+    assert.ok(env.includes('TFE_METRICS_HTTP_PORT=9190'));
+    assert.ok(env.includes('TFE_METRICS_HTTPS_PORT=9191'));
+    assert.deepEqual(opts.HostConfig?.PortBindings, {
+      '443/tcp': [{ HostPort: '443' }],
+      '80/tcp': [{ HostPort: '80' }],
+      '9190/tcp': [{ HostPort: '9190' }],
+      '9191/tcp': [{ HostPort: '9191' }],
+    });
+    assert.deepEqual(opts.ExposedPorts, {
+      '9190/tcp': {},
+      '9191/tcp': {},
+    });
   });
 
   it('recreates the container when extraEnv changes, but ignores key order in configHash', async () => {

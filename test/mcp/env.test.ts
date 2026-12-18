@@ -74,6 +74,9 @@ describe("redactConfig", () => {
       capacityConcurrency: 1,
       capacityMemory: 1,
       tfeRunPipelineImage: "test-tfe-run-pipeline-image",
+      metricsEnable: false,
+      metricsHttpPort: 9090,
+      metricsHttpsPort: 9091,
       extraEnv: {
         TFE_ATLAS_YJIT_ENABLED: "true",
         TFE_DATABASE_PASSWORD: "db-secret-password",

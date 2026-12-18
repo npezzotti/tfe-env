@@ -117,9 +117,7 @@ export async function pullImage(imageName: string, licenseKey: string, logger: L
 export const DISK_CACHE_VOLUME = "tfe-env-disk-cache";
 
 export function buildContainerEnv(config: TfeEnvConfig): string[] {
-  const env = new Map<string, string>([
-    ['TFE_METRICS_ENABLE', 'true'],
-  ]);
+  const env = new Map<string, string>();
 
   for (const [key, value] of Object.entries(config.extraEnv)) {
     env.set(key, value);
@@ -134,6 +132,12 @@ export function buildContainerEnv(config: TfeEnvConfig): string[] {
   env.set('TFE_TLS_KEY_FILE', config.tls.keyFile);
   env.set('TFE_TLS_CA_BUNDLE_FILE', config.tls.caBundle);
   env.set('TFE_IACT_TOKEN', `${config.iactToken}`);
+  env.set('TFE_METRICS_ENABLE', String(config.metricsEnable));
+
+  if (config.metricsEnable) {
+    env.set('TFE_METRICS_HTTP_PORT', String(config.metricsHttpPort));
+    env.set('TFE_METRICS_HTTPS_PORT', String(config.metricsHttpsPort));
+  }
 
   if (config.capacityConcurrency) {
     env.set('TFE_CAPACITY_CONCURRENCY', String(config.capacityConcurrency));
@@ -159,9 +163,24 @@ export async function startContainer(
   workDir: string,
   onCreated?: (created: Pick<ContainerInfo, 'id' | 'name'>) => void,
 ): Promise<ContainerInfo> {
+  const metricsPortBindings = config.metricsEnable
+    ? {
+        [`${config.metricsHttpPort}/tcp`]: [{ HostPort: String(config.metricsHttpPort) }],
+        [`${config.metricsHttpsPort}/tcp`]: [{ HostPort: String(config.metricsHttpsPort) }],
+      }
+    : {};
+
   const container = await docker.createContainer({
     Image: imageName,
     Env: buildContainerEnv(config),
+    ...(config.metricsEnable
+      ? {
+          ExposedPorts: {
+            [`${config.metricsHttpPort}/tcp`]: {},
+            [`${config.metricsHttpsPort}/tcp`]: {},
+          },
+        }
+      : {}),
     HostConfig: {
       CapAdd: ["IPC_LOCK"],
       ReadonlyRootfs: true,
@@ -173,6 +192,7 @@ export async function startContainer(
       PortBindings: {
         "443/tcp": [{ HostPort: "443" }],
         "80/tcp": [{ HostPort: "80" }],
+        ...metricsPortBindings,
       },
       Binds: [
         "/var/run/docker.sock:/var/run/docker.sock",

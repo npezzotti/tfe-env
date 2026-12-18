@@ -17,6 +17,13 @@ export function computeConfigHash(config: ReturnType<typeof loadConfig>): string
     capacityConcurrency: config.capacityConcurrency,
     capacityMemory: config.capacityMemory,
     ...(config.tfeRunPipelineImage !== null ? { tfeRunPipelineImage: config.tfeRunPipelineImage } : {}),
+    ...(config.metricsEnable
+      ? {
+          metricsEnable: config.metricsEnable,
+          metricsHttpPort: config.metricsHttpPort,
+          metricsHttpsPort: config.metricsHttpsPort,
+        }
+      : {}),
     ...(sortedExtraEnv.length > 0 ? { extraEnv: sortedExtraEnv } : {}),
   });
   return createHash('sha256').update(relevant).digest('hex');

@@ -23,6 +23,9 @@ export function redactConfig(config: TfeEnvConfig): TfeEnvConfig {
     licenseKey: REDACTED,
     encryptionPassword: REDACTED,
     iactToken: redact(config.iactToken),
+    extraEnv: Object.fromEntries(
+      Object.keys(config.extraEnv).map((k) => [k, REDACTED]),
+    ),
     acme: config.acme && 'dnsProviderConfig' in config.acme
       ? {
         ...config.acme,

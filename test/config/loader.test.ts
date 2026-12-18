@@ -55,6 +55,7 @@ describe('loadConfig', () => {
     assert.equal(config.capacityConcurrency, null);
     assert.equal(config.capacityMemory, null);
     assert.equal(config.tfeRunPipelineImage, null);
+    assert.deepEqual(config.extraEnv, {});
     assert.equal(config.acme, undefined);
     assert.equal(config.tls.certFile, '/etc/ssl/private/terraform-enterprise/cert.pem');
     assert.equal(config.tls.keyFile, '/etc/ssl/private/terraform-enterprise/key.pem');
@@ -200,6 +201,96 @@ describe('loadConfig', () => {
     });
 
     assert.throws(() => loadConfig({ configPath }), /Invalid configuration:/);
+  });
+
+  it('parses extraEnv and coerces string, number, and boolean values to strings', () => {
+    const dir = makeTempDir();
+    const configPath = writeConfig(dir, {
+      ...baseConfig,
+      extraEnv: {
+        TFE_ATLAS_YJIT_ENABLED: true,
+        TFE_ATLAS_DB_POOL: 32,
+        TFE_METRICS_ENABLE: false,
+        http_proxy: 'http://proxy.example.com:8080',
+        no_proxy: 'localhost,127.0.0.1',
+      },
+    });
+
+    const config = loadConfig({ configPath });
+
+    assert.deepEqual(config.extraEnv, {
+      TFE_ATLAS_YJIT_ENABLED: 'true',
+      TFE_ATLAS_DB_POOL: '32',
+      TFE_METRICS_ENABLE: 'false',
+      http_proxy: 'http://proxy.example.com:8080',
+      no_proxy: 'localhost,127.0.0.1',
+    });
+  });
+
+  it('rejects invalid environment variable names in extraEnv', () => {
+    const dir = makeTempDir();
+    for (const badKey of ['123_INVALID', 'FOO-BAR', 'FOO=BAR', '']) {
+      const configPath = writeConfig(dir, {
+        ...baseConfig,
+        extraEnv: { [badKey]: 'value' },
+      });
+
+      assert.throws(() => loadConfig({ configPath }), /Invalid environment variable name/);
+    }
+  });
+
+  it('rejects non-primitive values in extraEnv', () => {
+    const dir = makeTempDir();
+    for (const badValue of [null, { nested: true }, ['a', 'b']]) {
+      const configPath = writeConfig(dir, {
+        ...baseConfig,
+        extraEnv: { TFE_CUSTOM_SETTING: badValue },
+      });
+
+      assert.throws(() => loadConfig({ configPath }), /Invalid configuration:/);
+    }
+  });
+
+  it('rejects managed config fields in extraEnv with a helpful message', () => {
+    const dir = makeTempDir();
+    const configPath = writeConfig(dir, {
+      ...baseConfig,
+      extraEnv: {
+        TFE_HOSTNAME: 'other.example.com',
+        TFE_TLS_CERT_FILE: '/tmp/cert.pem',
+      },
+    });
+
+    assert.throws(
+      () => loadConfig({ configPath }),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.match(err.message, /extraEnv\.TFE_HOSTNAME: 'TFE_HOSTNAME' is managed by config field 'hostname'/);
+        assert.match(err.message, /extraEnv\.TFE_TLS_CERT_FILE: 'TFE_TLS_CERT_FILE' is managed by config field 'tls\.certFile'/);
+        return true;
+      },
+    );
+  });
+
+  it('rejects runtime-managed TFE env vars in extraEnv', () => {
+    const dir = makeTempDir();
+    const configPath = writeConfig(dir, {
+      ...baseConfig,
+      extraEnv: {
+        TFE_OPERATIONAL_MODE: 'external',
+        TFE_HTTP_PORT: 8080,
+      },
+    });
+
+    assert.throws(
+      () => loadConfig({ configPath }),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.match(err.message, /extraEnv\.TFE_OPERATIONAL_MODE: 'TFE_OPERATIONAL_MODE' is managed by tfe-env container runtime/);
+        assert.match(err.message, /extraEnv\.TFE_HTTP_PORT: 'TFE_HTTP_PORT' is managed by tfe-env container runtime/);
+        return true;
+      },
+    );
   });
 });
 

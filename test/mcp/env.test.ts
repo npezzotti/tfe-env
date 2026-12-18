@@ -74,6 +74,10 @@ describe("redactConfig", () => {
       capacityConcurrency: 1,
       capacityMemory: 1,
       tfeRunPipelineImage: "test-tfe-run-pipeline-image",
+      extraEnv: {
+        TFE_ATLAS_YJIT_ENABLED: "true",
+        TFE_DATABASE_PASSWORD: "db-secret-password",
+      },
       tls: {
         certFile: "test-cert",
         keyFile: "test-key",
@@ -100,6 +104,10 @@ describe("redactConfig", () => {
     assert.equal(config.capacityConcurrency, 1);
     assert.equal(config.capacityMemory, 1);
     assert.equal(config.tfeRunPipelineImage, 'test-tfe-run-pipeline-image');
+    assert.deepEqual(config.extraEnv, {
+      TFE_ATLAS_YJIT_ENABLED: '[REDACTED]',
+      TFE_DATABASE_PASSWORD: '[REDACTED]',
+    });
     assert.equal(config.acme?.challenge, 'dns-01');
     assert.equal(config.acme?.dnsProvider, 'route53');
     assert.equal(config.acme?.dnsProviderConfig?.region, '[REDACTED]');

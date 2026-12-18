@@ -9,12 +9,22 @@ import { loadConfig } from '../config/loader.js';
 const STATE_FILE_NAME = 'state.json';
 
 export function computeConfigHash(config: ReturnType<typeof loadConfig>): string {
+  const sortedExtraEnv = Object.entries(config.extraEnv).sort(([a], [b]) => a.localeCompare(b));
   const relevant = JSON.stringify({
     hostname: config.hostname,
     image: config.image,
     licenseKey: config.licenseKey,
     capacityConcurrency: config.capacityConcurrency,
     capacityMemory: config.capacityMemory,
+    metricsEnable: config.metricsEnable,
+    ...(config.metricsEnable
+      ? {
+          metricsHttpPort: config.metricsHttpPort,
+          metricsHttpsPort: config.metricsHttpsPort,
+        }
+      : {}),
+    ...(config.tfeRunPipelineImage !== null ? { tfeRunPipelineImage: config.tfeRunPipelineImage } : {}),
+    ...(sortedExtraEnv.length > 0 ? { extraEnv: sortedExtraEnv } : {}),
   });
   return createHash('sha256').update(relevant).digest('hex');
 }

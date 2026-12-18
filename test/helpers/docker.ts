@@ -119,6 +119,19 @@ export function fakeContainer(name: string, overrides: Record<string, unknown> =
   } as unknown as Docker.Container;
 }
 
+export function stubCreateContainer(container: Docker.Container = fakeContainer('tfe')) {
+  const calls: Docker.ContainerCreateOptions[] = [];
+  mock.method(
+    Docker.prototype,
+    'createContainer',
+    (async (opts: Docker.ContainerCreateOptions) => {
+      calls.push(opts);
+      return container;
+    }) as unknown as typeof Docker.prototype.createContainer,
+  );
+  return calls;
+}
+
 export function stubRemoveVolume(remove: () => Promise<void>) {
   mock.method(
     Docker.prototype,

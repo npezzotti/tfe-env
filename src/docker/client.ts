@@ -116,6 +116,42 @@ export async function pullImage(imageName: string, licenseKey: string, logger: L
 /** Named volume shared with TFE task workers; must be removed on destroy. */
 export const DISK_CACHE_VOLUME = "tfe-env-disk-cache";
 
+export function buildContainerEnv(config: TfeEnvConfig): string[] {
+  const env = new Map<string, string>();
+
+  for (const [key, value] of Object.entries(config.extraEnv)) {
+    env.set(key, value);
+  }
+
+  env.set('TFE_LICENSE', config.licenseKey);
+  env.set('TFE_HOSTNAME', config.hostname);
+  env.set('TFE_ENCRYPTION_PASSWORD', config.encryptionPassword);
+  env.set('TFE_OPERATIONAL_MODE', 'disk');
+  env.set('TFE_DISK_CACHE_VOLUME_NAME', DISK_CACHE_VOLUME);
+  env.set('TFE_TLS_CERT_FILE', config.tls.certFile);
+  env.set('TFE_TLS_KEY_FILE', config.tls.keyFile);
+  env.set('TFE_TLS_CA_BUNDLE_FILE', config.tls.caBundle);
+  env.set('TFE_IACT_TOKEN', `${config.iactToken}`);
+  env.set('TFE_METRICS_ENABLE', String(config.metricsEnable));
+
+  if (config.metricsEnable) {
+    env.set('TFE_METRICS_HTTP_PORT', String(config.metricsHttpPort));
+    env.set('TFE_METRICS_HTTPS_PORT', String(config.metricsHttpsPort));
+  }
+
+  if (config.capacityConcurrency) {
+    env.set('TFE_CAPACITY_CONCURRENCY', String(config.capacityConcurrency));
+  }
+  if (config.capacityMemory) {
+    env.set('TFE_CAPACITY_MEMORY', String(config.capacityMemory));
+  }
+  if (config.tfeRunPipelineImage) {
+    env.set('TFE_RUN_PIPELINE_IMAGE', config.tfeRunPipelineImage);
+  }
+
+  return Array.from(env, ([key, value]) => `${key}=${value}`);
+}
+
 /**
  * Creates and starts the TFE container. `onCreated` is invoked as soon as the container
  * exists (before it is started) so callers can persist its identity: if `start()` fails,
@@ -127,27 +163,24 @@ export async function startContainer(
   workDir: string,
   onCreated?: (created: Pick<ContainerInfo, 'id' | 'name'>) => void,
 ): Promise<ContainerInfo> {
-  const optionalEnv = [
-    ...(config.capacityConcurrency ? [`TFE_CAPACITY_CONCURRENCY=${config.capacityConcurrency}`] : []),
-    ...(config.capacityMemory ? [`TFE_CAPACITY_MEMORY=${config.capacityMemory}`] : []),
-    ...(config.tfeRunPipelineImage ? [`TFE_RUN_PIPELINE_IMAGE=${config.tfeRunPipelineImage}`] : []),
-  ];
+  const metricsPortBindings = config.metricsEnable
+    ? {
+        [`${config.metricsHttpPort}/tcp`]: [{ HostPort: String(config.metricsHttpPort) }],
+        [`${config.metricsHttpsPort}/tcp`]: [{ HostPort: String(config.metricsHttpsPort) }],
+      }
+    : {};
 
   const container = await docker.createContainer({
     Image: imageName,
-    Env: [
-      `TFE_LICENSE=${config.licenseKey}`,
-      `TFE_HOSTNAME=${config.hostname}`,
-      `TFE_ENCRYPTION_PASSWORD=${config.encryptionPassword}`,
-      "TFE_OPERATIONAL_MODE=disk",
-      `TFE_DISK_CACHE_VOLUME_NAME=${DISK_CACHE_VOLUME}`,
-      `TFE_TLS_CERT_FILE=${config.tls.certFile}`,
-      `TFE_TLS_KEY_FILE=${config.tls.keyFile}`,
-      `TFE_TLS_CA_BUNDLE_FILE=${config.tls.caBundle}`,
-      `TFE_IACT_TOKEN=${config.iactToken}`,
-      `TFE_METRICS_ENABLE=true`,
-      ...optionalEnv,
-    ],
+    Env: buildContainerEnv(config),
+    ...(config.metricsEnable
+      ? {
+          ExposedPorts: {
+            [`${config.metricsHttpPort}/tcp`]: {},
+            [`${config.metricsHttpsPort}/tcp`]: {},
+          },
+        }
+      : {}),
     HostConfig: {
       CapAdd: ["IPC_LOCK"],
       ReadonlyRootfs: true,
@@ -159,6 +192,7 @@ export async function startContainer(
       PortBindings: {
         "443/tcp": [{ HostPort: "443" }],
         "80/tcp": [{ HostPort: "80" }],
+        ...metricsPortBindings,
       },
       Binds: [
         "/var/run/docker.sock:/var/run/docker.sock",

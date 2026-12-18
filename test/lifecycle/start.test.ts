@@ -8,7 +8,7 @@ import Docker from 'dockerode';
 import { startTfeEnv } from '../../src/lifecycle/start.js';
 import { loadConfig } from '../../src/config/loader.js';
 import { computeConfigHash, readState, writeState } from '../../src/state/store.js';
-import { stubDockerPing, stubImagePresent, fakeContainer } from '../helpers/docker.js';
+import { stubDockerPing, stubImagePresent, fakeContainer, stubCreateContainer } from '../helpers/docker.js';
 import { silentLogger } from '../helpers/logger.js';
 import { stubFetch } from '../helpers/fetch.js';
 import { ENV_OVERRIDE_VARS, XDG_VARS, isolateEnv } from '../helpers/env.js';
@@ -99,5 +99,170 @@ describe('startTfeEnv', () => {
       'Waiting for Terraform Enterprise to become healthy (this can take a few minutes).',
     ]);
     assert.ok(existsSync(join(dir, 'data', 'tfe-env', 'certs', 'cert.pem')));
+  });
+
+  it('passes extraEnv to the container and omits metrics port bindings when metricsEnable is false', async () => {
+    const configPath = writeConfig(dir, {
+      image: 'hashicorp/terraform-enterprise:latest',
+      hostname: 'tfe.example.com',
+      licenseKey: 'license',
+      encryptionPassword: 'secret',
+      extraEnv: {
+        TFE_ATLAS_YJIT_ENABLED: true,
+        TFE_ATLAS_DB_POOL: 32,
+        http_proxy: 'http://proxy.example.com:8080',
+      },
+    });
+    stubImagePresent(async () => ({ Id: 'sha256:img' }));
+    const createCalls = stubCreateContainer(fakeContainer('tfe'));
+    stubFetch(async () => new Response('ok', { status: 200 }));
+
+    await startTfeEnv(silentLogger, configPath);
+
+    assert.equal(createCalls.length, 1);
+    const opts = createCalls[0]!;
+    const env = opts.Env ?? [];
+    assert.ok(env.includes('TFE_ATLAS_YJIT_ENABLED=true'));
+    assert.ok(env.includes('TFE_ATLAS_DB_POOL=32'));
+    assert.ok(env.includes('http_proxy=http://proxy.example.com:8080'));
+    assert.ok(env.includes('TFE_METRICS_ENABLE=false'));
+    assert.equal(env.some((e) => e.startsWith('TFE_METRICS_HTTP_PORT=')), false);
+    assert.equal(env.some((e) => e.startsWith('TFE_METRICS_HTTPS_PORT=')), false);
+    assert.deepEqual(opts.HostConfig?.PortBindings, {
+      '443/tcp': [{ HostPort: '443' }],
+      '80/tcp': [{ HostPort: '80' }],
+    });
+    assert.equal(opts.ExposedPorts, undefined);
+  });
+
+  it('configures metrics env vars and port bindings when metricsEnable is true', async () => {
+    const configPath = writeConfig(dir, {
+      image: 'hashicorp/terraform-enterprise:latest',
+      hostname: 'tfe.example.com',
+      licenseKey: 'license',
+      encryptionPassword: 'secret',
+      metricsEnable: true,
+      metricsHttpPort: 9190,
+      metricsHttpsPort: 9191,
+    });
+    stubImagePresent(async () => ({ Id: 'sha256:img' }));
+    const createCalls = stubCreateContainer(fakeContainer('tfe'));
+    stubFetch(async () => new Response('ok', { status: 200 }));
+
+    await startTfeEnv(silentLogger, configPath);
+
+    assert.equal(createCalls.length, 1);
+    const opts = createCalls[0]!;
+    const env = opts.Env ?? [];
+    assert.ok(env.includes('TFE_METRICS_ENABLE=true'));
+    assert.ok(env.includes('TFE_METRICS_HTTP_PORT=9190'));
+    assert.ok(env.includes('TFE_METRICS_HTTPS_PORT=9191'));
+    assert.deepEqual(opts.HostConfig?.PortBindings, {
+      '443/tcp': [{ HostPort: '443' }],
+      '80/tcp': [{ HostPort: '80' }],
+      '9190/tcp': [{ HostPort: '9190' }],
+      '9191/tcp': [{ HostPort: '9191' }],
+    });
+    assert.deepEqual(opts.ExposedPorts, {
+      '9190/tcp': {},
+      '9191/tcp': {},
+    });
+  });
+
+  it('recreates the container when extraEnv changes, but ignores key order in configHash', async () => {
+    const configPathA = writeConfig(
+      dir,
+      {
+        image: 'hashicorp/terraform-enterprise:latest',
+        hostname: 'tfe.example.com',
+        licenseKey: 'license',
+        encryptionPassword: 'secret',
+        extraEnv: { TFE_ATLAS_DB_POOL: 32, TFE_ATLAS_YJIT_ENABLED: true },
+      },
+      'a.json',
+    );
+    const configPathB = writeConfig(
+      dir,
+      {
+        image: 'hashicorp/terraform-enterprise:latest',
+        hostname: 'tfe.example.com',
+        licenseKey: 'license',
+        encryptionPassword: 'secret',
+        extraEnv: { TFE_ATLAS_YJIT_ENABLED: true, TFE_ATLAS_DB_POOL: 32 },
+      },
+      'b.json',
+    );
+    const configPathC = writeConfig(
+      dir,
+      {
+        image: 'hashicorp/terraform-enterprise:latest',
+        hostname: 'tfe.example.com',
+        licenseKey: 'license',
+        encryptionPassword: 'secret',
+        extraEnv: { TFE_ATLAS_DB_POOL: 64, TFE_ATLAS_YJIT_ENABLED: true },
+      },
+      'c.json',
+    );
+
+    const hashA = computeConfigHash(loadConfig({ configPath: configPathA }));
+    const hashB = computeConfigHash(loadConfig({ configPath: configPathB }));
+    const hashC = computeConfigHash(loadConfig({ configPath: configPathC }));
+    assert.equal(hashA, hashB);
+    assert.notEqual(hashA, hashC);
+
+    writeState({
+      schemaVersion: 1,
+      status: 'running',
+      containerName: 'tfe',
+      containerId: 'old-id',
+      hostname: 'tfe.example.com',
+      configHash: hashA,
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    mock.method(Docker.prototype, 'getContainer', () => fakeContainer('tfe'));
+    stubImagePresent(async () => ({ Id: 'sha256:img' }));
+    const createCalls = stubCreateContainer(fakeContainer('tfe-new'));
+    stubFetch(async () => new Response('ok', { status: 200 }));
+
+    await startTfeEnv(silentLogger, configPathC);
+
+    assert.equal(createCalls.length, 1);
+    assert.ok(createCalls[0]!.Env?.includes('TFE_ATLAS_DB_POOL=64'));
+    assert.equal(readState()?.containerName, 'tfe-new');
+    assert.equal(readState()?.configHash, hashC);
+  });
+
+  it('ignores unused metrics ports in configHash when metricsEnable is false', () => {
+    const defaultPath = writeConfig(dir, undefined, 'default.json');
+    const customUnusedPortsPath = writeConfig(
+      dir,
+      {
+        image: 'hashicorp/terraform-enterprise:latest',
+        hostname: 'tfe.example.com',
+        licenseKey: 'license',
+        encryptionPassword: 'secret',
+        metricsEnable: false,
+        metricsHttpPort: 9190,
+        metricsHttpsPort: 9191,
+      },
+      'unused-ports.json',
+    );
+    const enabledPath = writeConfig(
+      dir,
+      {
+        image: 'hashicorp/terraform-enterprise:latest',
+        hostname: 'tfe.example.com',
+        licenseKey: 'license',
+        encryptionPassword: 'secret',
+        metricsEnable: true,
+      },
+      'enabled.json',
+    );
+
+    const defaultHash = computeConfigHash(loadConfig({ configPath: defaultPath }));
+    assert.equal(defaultHash, computeConfigHash(loadConfig({ configPath: customUnusedPortsPath })));
+    assert.notEqual(defaultHash, computeConfigHash(loadConfig({ configPath: enabledPath })));
   });
 });

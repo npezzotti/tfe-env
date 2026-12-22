@@ -1,0 +1,85 @@
+name: Release
+
+on:
+    push:
+        tags: ['v*']
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: 'Release tag (must match package.json version)'
+                required: true
+
+permissions:
+    contents: write
+
+env:
+    RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+    build:
+        name: Build ${{ matrix.target }}
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { os: macos-latest, target: darwin-arm64 }
+                    - { os: macos-15-intel, target: darwin-amd64 }
+                    - { os: ubuntu-latest, target: linux-amd64 }
+                    - { os: ubuntu-24.04-arm, target: linux-arm64 }
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+
+            - name: Verify tag matches package.json version
+              run: |
+                  TAG="${RELEASE_TAG#v}"
+                  PKG="$(node -p "require('./package.json').version")"
+                  if [ "$TAG" != "$PKG" ]; then
+                      echo "Tag ${RELEASE_TAG} does not match package.json version ${PKG}"
+                      exit 1
+                  fi
+
+            - run: npm ci
+            - run: npm run typecheck
+            - run: npm test
+
+            - name: Build standalone binary
+              run: node scripts/build-sea.mjs ${{ matrix.target }}
+
+            - name: Smoke test binary
+              run: ./dist/sea/tfe-env-${{ matrix.target }} --version
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: tfe-env-${{ matrix.target }}
+                  path: dist/sea/tfe-env-${{ matrix.target }}
+
+    release:
+        name: Publish release
+        needs: build
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/download-artifact@v4
+              with:
+                  pattern: tfe-env-*
+                  merge-multiple: true
+                  path: release
+
+            - name: Generate checksums
+              run: |
+                  cd release
+                  sha256sum tfe-env-* > checksums.txt
+                  cat checksums.txt
+
+            - uses: softprops/action-gh-release@v2
+              with:
+                  tag_name: ${{ env.RELEASE_TAG }}
+                  generate_release_notes: true
+                  prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
+                  files: release/*
+                  fail_on_unmatched_files: true
